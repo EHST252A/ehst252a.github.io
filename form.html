@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project ePass application</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  .once { margin: 14px 0; padding: 10px 12px; background: #fdf3e1; border: 1px solid #8a5200; border-radius: 6px; }
+  body { margin: 0; padding: 20px 14px; background: #eef1f4; color: #17212b; font: 16px/1.45 "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; background: #fff; border: 1px solid #cfd6dd; border-radius: 10px; overflow: hidden; }
+  header { background: #12395b; color: #fff; padding: 16px 20px; }
+  h1 { font-size: 22px; margin: 0; }
+  form, #done { padding: 20px; }
+  p { margin: 0 0 14px; }
+  label { display: block; font-weight: 600; margin-bottom: 16px; }
+  input, select { font: inherit; }
+  input:not([type=checkbox]), select { display: block; width: 100%; margin-top: 4px; padding: 10px; border: 1px solid #8b98a5; border-radius: 6px; background: #fff; color: inherit; font-weight: 400; }
+  input:disabled { background: #eef1f4; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+  .check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+  fieldset { border: 1px solid #cfd6dd; border-radius: 8px; margin: 0 0 16px; padding: 14px 14px 4px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  .hint { color: #52606d; font-size: 14px; }
+  button { font: inherit; padding: 10px 16px; border: 1px solid #12395b; border-radius: 6px; background: #fff; color: #12395b; cursor: pointer; }
+  button[type=submit] { display: block; width: 100%; background: #12395b; color: #fff; font-weight: 600; }
+  button:disabled { opacity: .6; cursor: default; }
+  .remove { margin-bottom: 12px; }
+  .add { margin-bottom: 14px; }
+  .card + .card { border-top: 1px solid #cfd6dd; padding-top: 14px; }
+  .full { margin: -10px 0 14px; }
+  #message { color: #b3261e; font-weight: 600; min-height: 1.5em; margin: 12px 0 0; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #e08a00; outline-offset: 1px; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Project ePass application</h1></header>
+  <form id="form">
+    <p>Fill in your details and attach your certificates. Your pass ID is created when you submit. Your ePass is issued after your certificates are checked and you attend the T252A SIC briefing.</p>
+    <p class="once"><strong>Submit this form only once.</strong> For a new or renewed certificate, send it to the project team instead.</p>
+    <label>Full name<input name="name" maxlength="100" autocomplete="name" required></label>
+    <label>Company<select name="company" required><option value="">Choose your company</option></select></label>
+    <label id="otherBox" hidden>Company name, as registered<input name="other" maxlength="100" autocomplete="organization"></label>
+    <label>Workplace role<select name="role" required><option value="">Choose your role</option></select></label>
+    <label>Your photo<input name="photo" type="file" accept="image/jpeg,image/png" required></label>
+    <p class="hint" id="pickRole">Choose your role to see the certificate sections.</p>
+    <div id="sections" hidden>
+      <fieldset id="requiredBox">
+        <legend>1. Main role certificate</legend>
+        <p class="hint" id="requiredHint"></p>
+        <div id="required"></div>
+        <button type="button" class="add" id="addRequired">Add another main role certificate</button>
+        <div id="due"></div>
+      </fieldset>
+      <fieldset id="lta">
+        <legend>2. LTA course</legend>
+        <p class="hint" id="ltaHint"></p>
+        <label>Have you attended the LTA course for your role?<select id="ltaType"><option value="">Choose one</option></select></label>
+        <div id="ltaMore" hidden>
+          <label>Date you completed the course<input id="ltaDate" type="date"></label>
+          <label>LTA course ID card or certificate (PDF or photo)<input id="ltaFile" type="file" accept="application/pdf,image/jpeg,image/png"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>3. Other competencies (optional)</legend>
+        <p class="hint">Add a certificate for each other competency you have, such as First Aider, Scaffold Supervisor, Lifting Supervisor or MEWP Operator.</p>
+        <div id="additional"></div>
+        <button type="button" class="add" id="addAdditional">Add a certificate</button>
+      </fieldset>
+    </div>
+    <p class="hint">Anyone who scans your pass can see your name, photo, company, role and certificates, including the certificate files.</p>
+    <label class="check"><input type="checkbox" name="agree" required><span>My details are correct, and I agree to them being used for my project pass.</span></label>
+    <button type="submit" id="send">Submit</button>
+    <p id="message" role="alert"></p>
+  </form>
+  <div id="done" hidden tabindex="-1"><h2>Application sent</h2><p>Your pass ID is <strong id="ref"></strong>. Keep a note of it.</p><p>This is not your pass yet. The project team will check your certificates, conduct your T252A SIC briefing, then issue your ePass.</p></div>
+</main>
+<template id="cert">
+  <div class="card">
+    <label><span class="c-label">Certificate</span><select class="c-name" required><option value="">Choose one</option></select></label>
+    <p class="hint full" hidden></p>
+    <label class="c-otherBox" hidden>Certificate name<input class="c-other" maxlength="150"></label>
+    <div class="c-more">
+      <label>Expiry date<input class="c-date" type="date"></label>
+      <label class="check"><input class="c-none" type="checkbox"><span>This certificate has no expiry date</span></label>
+      <label>Certificate file (PDF or photo)<input class="c-file" type="file" accept="application/pdf,image/jpeg,image/png"></label>
+    </div>
+    <button type="button" class="remove">Remove this certificate</button>
+  </div>
+</template>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbyTlxAC51dryKgl82kU0iYe_jAeCqPuNlnqrIytyqrCoiae8Jsa1B4ZfX0XZQfsb5XW-w/exec';
+var DATA;
+/* Sends to the Google app. Inside Google it uses google.script.run; on the GitHub page it posts to the app's address, without any Google sign-in. */
+function call(name, args) {
+  return new Promise(function (ok, fail) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      var run = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
+      run[name].apply(run, args);
+      return;
+    }
+    fetch(API, { method: 'POST', body: JSON.stringify({ api: name, args: args }), credentials: 'omit' })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (r.error) fail(new Error(r.error)); else ok(r.result); })
+      .catch(function () { fail(new Error('Could not connect. Check the phone signal and try again.')); });
+  });
+}
+/* The form starts once its lists have arrived from the Google app. */
+function start() {
+var MAX_CERTS = 12, MAX_PDF = 5 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
+var form = document.getElementById('form'), requiredList = document.getElementById('required'), dueList = document.getElementById('due'), additional = document.getElementById('additional');
+var send = document.getElementById('send'), message = document.getElementById('message');
+
+var OTHER = '*other', company = form.elements.company, other = form.elements.other;
+function option(select, value, label) { var o = document.createElement('option'); o.value = value; o.textContent = label || value; select.appendChild(o); }
+DATA.companies.forEach(function (c) { option(company, c); });
+option(company, OTHER, 'My company is not listed');
+DATA.roles.forEach(function (r) { option(form.elements.role, r); });
+company.onchange = function () { var on = company.value === OTHER; document.getElementById('otherBox').hidden = !on; other.required = on; };
+
+/* Workers get NA automatically. Everyone else must answer. */
+var NONE = '*none', NA = '*na', role = form.elements.role, ltaType = document.getElementById('ltaType'), ltaDate = document.getElementById('ltaDate'), ltaFile = document.getElementById('ltaFile');
+var now = new Date();
+ltaDate.max = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+function showLta() {
+  var needed = role.value !== '', more = needed && ['', NONE, NA].indexOf(ltaType.value) < 0;
+  document.getElementById('ltaMore').hidden = !more;
+  ltaType.required = needed;
+  ltaDate.required = ltaFile.required = more;
+  ltaDate.disabled = !more;
+}
+ltaType.onchange = showLta;
+/* Offers only the LTA course that the chosen role needs. */
+function showLtaChoices() {
+  var worker = role.value === 'Worker', before = ltaType.value, needed = DATA.roleLta[role.value];
+  ltaType.length = 1;
+  document.getElementById('ltaHint').textContent = needed ? 'Course for your role: ' + needed + '.' : 'Not required for your role.';
+  if (worker) option(ltaType, NA, 'NA (not required for workers)');
+  (needed ? [needed] : DATA.ltaTypes).forEach(function (t) { option(ltaType, t); });
+  if (!worker) option(ltaType, NONE, 'I have not attended yet');
+  ltaType.value = worker ? NA : before;
+  if (ltaType.selectedIndex < 0) ltaType.value = '';
+  showLta();
+};
+showLta();
+
+/* One certificate. Its details appear once a name is chosen. */
+function addCard(box, names, kind) {
+  var f = document.getElementById('cert').content.firstElementChild.cloneNode(true), q = function (s) { return f.querySelector(s); };
+  var name = q('.c-name'), date = q('.c-date'), none = q('.c-none'), file = q('.c-file'), typed = q('.c-other'), full = q('.full');
+  f.setNames = function (list) {
+    var before = name.value;
+    name.length = 1;
+    list.forEach(function (n) { option(name, n, kind === 'due' ? 'Yes, I have this certificate' : n); });
+    if (kind === 'due') option(name, NONE, 'Not due yet');
+    if (kind === 'additional') option(name, OTHER, 'Other (type the name)');
+    name.value = before;
+    if (name.selectedIndex < 0) name.value = '';
+    if (kind === 'required' && list.length === 1) name.value = list[0];
+    f.update();
+  };
+  f.update = function () {
+    var other = name.value === OTHER, more = name.value !== '' && name.value !== NONE;
+    q('.c-otherBox').hidden = !other; typed.required = other;
+    q('.c-more').hidden = !more;
+    file.required = more; date.disabled = none.checked; date.required = more && !none.checked;
+    if (none.checked) date.value = '';
+    /* Long names are cut short inside the box on a phone, so show the whole name below it. */
+    full.hidden = !more || other || kind === 'due' || name.value.length < 40; full.textContent = name.value;
+  };
+  f.read = function () {
+    if (kind === 'due' && name.value === NONE) return Promise.resolve({ name: f.dueName, notDue: true });
+    return certFile(file.files[0]).then(function (data) {
+      return { name: name.value === OTHER ? typed.value : name.value, expiry: none.checked ? '' : date.value, noExpiry: none.checked, file: data };
+    });
+  };
+  name.onchange = none.onchange = f.update;
+  q('.remove').onclick = function () { f.remove(); tidy(); };
+  if (kind === 'due') { f.dueName = names[0]; q('.c-label').textContent = names[0] + ': do you have it?'; }
+  box.appendChild(f);
+  f.setNames(names);
+  return f;
+}
+function cards(box) { return Array.from(box.children); }
+function names(list) { return list.map(function (c) { return c.name; }); }
+function inSection(section) { return DATA.courses.filter(function (c) { return c.section === section && c.roles.indexOf(role.value) >= 0; }); }
+/* An additional course can also be the main certificate for a role, if the Courses tab says so. */
+function mainNames() { return names(inSection('Main').concat(inSection('Additional'))); }
+function dueNames() { return names(inSection('If due')); }
+/* Optional list first, then courses that only other roles must have. */
+function extraNames() {
+  var mine = names(inSection('Main')).concat(dueNames());
+  var rest = DATA.courses.filter(function (c) { return mine.indexOf(c.name) < 0; });
+  return rest.filter(function (c) { return c.section === 'Additional'; }).concat(rest.filter(function (c) { return c.section !== 'Additional'; })).map(function (c) { return c.name; });
+}
+function tidy() {
+  var need = cards(requiredList), full = need.length + cards(dueList).length + cards(additional).length >= MAX_CERTS - 1;
+  need.forEach(function (f) { f.querySelector('.remove').hidden = need.length === 1; });
+  cards(dueList).forEach(function (f) { f.querySelector('.remove').hidden = true; });
+  document.getElementById('addRequired').hidden = full || need.length >= mainNames().length;
+  document.getElementById('addAdditional').hidden = full;
+}
+role.onchange = function () {
+  var required = mainNames(), due = dueNames();
+  document.getElementById('sections').hidden = !role.value;
+  document.getElementById('pickRole').hidden = !!role.value;
+  requiredList.textContent = dueList.textContent = '';
+  if (required.length) addCard(requiredList, required, 'required');
+  due.forEach(function (n) { addCard(dueList, [n], 'due'); });
+  document.getElementById('requiredBox').hidden = !required.length && !due.length;
+  document.getElementById('requiredHint').textContent = role.value === 'Project Manager' ?
+    'BCSS is enough to visit the site. To oversee the project, attach the project manager course (CSCPM). You can attach both.' :
+    role.value === 'Manager' ? 'Attach BCSS or CSCPM. If you have both, you can attach both.' :
+    'Attach the certificate for your main role. The old and new course names are both accepted.';
+  cards(additional).forEach(function (f) { f.setNames(extraNames()); });
+  showLtaChoices();
+  tidy();
+};
+document.getElementById('addRequired').onclick = function () { addCard(requiredList, mainNames(), 'required'); tidy(); };
+document.getElementById('addAdditional').onclick = function () { addCard(additional, extraNames(), 'additional'); tidy(); };
+
+function readFile(file) {
+  return new Promise(function (ok, fail) {
+    var r = new FileReader();
+    r.onload = function () { ok(r.result); };
+    r.onerror = function () { fail(new Error('Could not read ' + file.name + '. Choose it again.')); };
+    r.readAsDataURL(file);
+  });
+}
+/* Photos are shrunk on the phone so the upload stays small. */
+function shrink(file, max) {
+  return readFile(file).then(function (url) {
+    return new Promise(function (ok, fail) {
+      var img = new Image();
+      img.onerror = function () { fail(new Error(file.name + ' is not a JPG or PNG photo.')); };
+      img.onload = function () {
+        var s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+        var g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        ok(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = url;
+    });
+  });
+}
+function certFile(file) {
+  if (file.type !== 'application/pdf') return shrink(file, 2000);
+  if (file.size > MAX_PDF) return Promise.reject(new Error(file.name + ' is larger than 5 MB. Attach a smaller PDF or a photo.'));
+  return readFile(file);
+}
+function fail(error) {
+  message.textContent = String(error && error.message || error).replace(/^(Uncaught )?Error: /, '');
+  send.disabled = false; send.textContent = 'Submit';
+}
+
+form.onsubmit = function (event) {
+  event.preventDefault();
+  message.textContent = '';
+  send.disabled = true; send.textContent = 'Sending...';
+  var list = cards(requiredList).concat(cards(dueList), cards(additional)).map(function (f) { return f.read(); });
+  var lta = ltaDate.required ? certFile(ltaFile.files[0]).then(function (data) { return { type: ltaType.value, attended: ltaDate.value, file: data }; }) : null;
+  Promise.all([shrink(form.elements.photo.files[0], 480), Promise.all(list), lta]).then(function (r) {
+    var payload = { key: DATA.key, name: form.elements.name.value, company: company.value === OTHER ? other.value : company.value,
+      role: form.elements.role.value, agree: form.elements.agree.checked, photo: r[0], certs: r[1], lta: r[2] };
+    if (JSON.stringify(payload).length > MAX_TOTAL) throw new Error('The files are too large together. Attach smaller PDFs or photos.');
+    return call('submitApplication', [payload]).then(function (ref) {
+      form.hidden = true;
+      document.getElementById('ref').textContent = ref;
+      var done = document.getElementById('done'); done.hidden = false; done.focus();
+    });
+  }).catch(fail);
+};
+}
+(function () {
+  var box = document.getElementById('form'), wait = document.createElement('p');
+  wait.className = 'hint'; wait.style.padding = '20px'; wait.textContent = 'Loading the form...';
+  box.hidden = true; box.parentNode.insertBefore(wait, box);
+  call('getForm', [new URLSearchParams(location.search).get('form')]).then(function (d) {
+    DATA = d; start(); wait.remove(); box.hidden = false;
+  }).catch(function (err) { wait.textContent = String(err && err.message || err).replace(/^(Uncaught )?Error: /, ''); });
+})();
+</script>
+</body>
+</html>
