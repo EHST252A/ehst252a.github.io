@@ -44,8 +44,8 @@
   .qr { display: block; margin: 18px auto 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
   .qr svg { display: block; width: 166px; height: 166px; margin: 0 auto 8px; border: 3px solid #12395b; border-radius: 10px; }
   ul { list-style: none; margin: 0; padding: 0; }
-  li { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #e1e6eb; }
-  li > div { flex: 1 1 240px; }
+  li { display: flex; gap: 4px 16px; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #e1e6eb; }
+  li > div { flex: 1 1 0; min-width: 0; }
   .status { font-weight: 600; white-space: nowrap; }
   .good { color: #17643a; } .warn { color: #8a5200; } .bad { color: #b3261e; }
   a { color: #0b5cad; }
@@ -64,6 +64,11 @@
   .viewer .sheet { flex: 1; overflow: auto; padding: 16px; text-align: center; }
   .viewer img, .viewer canvas { display: block; max-width: 100%; height: auto; margin: 0 auto 12px; border: 1px solid #cfd6dd; }
   .viewer a.action { display: inline-block; text-decoration: none; }
+  .appoint { display: flex; gap: 8px; align-items: center; margin: 5px 0; }
+  .appoint.on { font-weight: 600; }
+  .tick { flex: none; width: 20px; height: 20px; border: 2px solid #12395b; border-radius: 4px; background: #fff; }
+  .on .tick { background: #12395b; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tick svg { display: block; width: 16px; height: 16px; }
   .loading { padding: 40px 20px; text-align: center; color: #52606d; }
 </style>
 </head>
@@ -332,6 +337,15 @@ function el(tag, cls, text) {
 }
 function button(label, action) { var b = el('button', 'action', label); b.type = 'button'; b.onclick = action; return b; }
 
+/** The Appointed box, only for certificates that need a letter of appointment. The words say the same as the tick. */
+function appointedBox(c) {
+  var held = c.status !== 'EXPIRED' && c.status !== 'Check date', on = !!c.loa && held;
+  var row = el('div', 'appoint' + (on ? ' on' : '')), box = row.appendChild(el('span', 'tick'));
+  if (on) box.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="#fff" stroke-width="2.4"/></svg>';
+  row.appendChild(el('span', '', on ? 'Appointed ' + c.loa : c.loa ? 'Not appointed: ' + (c.status === 'EXPIRED' ? 'certificate expired' : 'expiry date not confirmed') : 'Not appointed yet'));
+  return row;
+}
+
 /** Sums up the certificates in one line for the front of the pass. */
 function certCheck() {
   var count = function (s) { return DATA.certs.filter(function (c) { return c.status === s; }).length; };
@@ -382,7 +396,7 @@ function show(view) {
   body.appendChild(el('p', 'muted', DATA.company));
   body.appendChild(el('p', 'id', DATA.id));
 
-  if (DATA.appointed) body.appendChild(el('p', '', 'Appointed ' + DATA.appointed));
+  if (DATA.appointed) body.appendChild(el('p', '', 'ePass issued ' + DATA.appointed));
   if (DATA.sicDate) body.appendChild(el('p', '', DATA.sic + ' attended ' + DATA.sicDate));
   [['Certifications', false], ['LTA requirement', true]].forEach(function (group) {
   var certs = DATA.certs.filter(function (c) { return !!c.lta === group[1]; });
@@ -394,7 +408,8 @@ function show(view) {
     left.appendChild(el('div', '', c.name));
     if (c.file) { var v = left.appendChild(button('View certificate', viewCert.bind(null, DATA.certs.indexOf(c), c.name))); v.className = 'link'; }
     if (c.attended) left.appendChild(el('div', 'muted', 'Attended ' + c.attended));
-    if (c.expiry) left.appendChild(el('div', 'muted', 'Expires ' + c.expiry));
+    if (c.expiry) left.appendChild(el('div', 'muted', (c.status === 'EXPIRED' ? 'Expired ' : 'Expires ') + c.expiry));
+    if (c.needsLoa) left.appendChild(appointedBox(c));
     var tone = c.status === 'EXPIRED' ? 'bad' : c.status === 'NA' ? 'muted' : /Expiring|Check|Not recorded/.test(c.status) ? 'warn' : 'good';
     li.appendChild(el('span', 'status ' + tone, c.status));
   });
