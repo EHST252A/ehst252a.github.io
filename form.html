@@ -38,12 +38,15 @@
 <main>
   <header><h1>Project ePass application</h1></header>
   <form id="form">
-    <p>Fill in your details and attach your certificates. Your pass ID is created when you submit. Your ePass is issued after your certificates are checked and you attend the T252A SIC briefing.</p>
+    <p>Fill in your details and attach your certificates. Your pass ID is created when you submit. Your ePass is issued after your certificates are checked and you attend the T252A SIC briefing (safety induction).</p>
     <p class="once"><strong>Submit this form only once.</strong> For a new or renewed certificate, send it to the project team instead.</p>
     <label>Full name<input name="name" maxlength="100" autocomplete="name" required></label>
     <label>Company<select name="company" required><option value="">Choose your company</option></select></label>
     <label id="otherBox" hidden>Company name, as registered<input name="other" maxlength="100" autocomplete="organization"></label>
     <label>Workplace role<select name="role" required><option value="">Choose your role</option></select></label>
+    <label>Contact person<input name="contact" maxlength="100" required></label>
+    <label>Contact number<input name="phone" type="tel" maxlength="30" required></label>
+    <p class="hint full">The project team will tell this person your induction date. It can be your supervisor or company coordinator. These details don't show on your pass.</p>
     <label>Your photo<input name="photo" type="file" accept="image/jpeg,image/png" required></label>
     <p class="hint" id="pickRole">Choose your role to see the certificate sections.</p>
     <div id="sections" hidden>
@@ -75,7 +78,7 @@
     <button type="submit" id="send">Submit</button>
     <p id="message" role="alert"></p>
   </form>
-  <div id="done" hidden tabindex="-1"><h2>Application sent</h2><p>Your pass ID is <strong id="ref"></strong>. Keep a note of it.</p><p>This is not your pass yet. The project team will check your certificates, conduct your T252A SIC briefing, then issue your ePass.</p></div>
+  <div id="done" hidden tabindex="-1"><h2>Application sent</h2><p>Your pass ID is <strong id="ref"></strong>. Keep a note of it.</p><p>This is not your pass yet. The project team will check your certificates, then tell your contact person the date of your T252A SIC briefing (safety induction). Your ePass is issued after you attend.</p></div>
 </main>
 <template id="cert">
   <div class="card">
@@ -264,7 +267,7 @@ form.onsubmit = function (event) {
   var lta = ltaDate.required ? certFile(ltaFile.files[0]).then(function (data) { return { type: ltaType.value, attended: ltaDate.value, file: data }; }) : null;
   Promise.all([shrink(form.elements.photo.files[0], 480), Promise.all(list), lta]).then(function (r) {
     var payload = { key: DATA.key, name: form.elements.name.value, company: company.value === OTHER ? other.value : company.value,
-      role: form.elements.role.value, agree: form.elements.agree.checked, photo: r[0], certs: r[1], lta: r[2] };
+      role: form.elements.role.value, contact: form.elements.contact.value, phone: form.elements.phone.value, agree: form.elements.agree.checked, photo: r[0], certs: r[1], lta: r[2] };
     if (JSON.stringify(payload).length > MAX_TOTAL) throw new Error('The files are too large together. Attach smaller PDFs or photos.');
     return call('submitApplication', [payload]).then(function (ref) {
       form.hidden = true;
